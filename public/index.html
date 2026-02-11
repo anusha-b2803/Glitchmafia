@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GLITCH MAFIA - LOGIN</title>
+  <style>
+        :root { --neon: #ff0000; --glitch-red: #ff003c; --bg: #050505; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: 'Courier New', Courier, monospace; }
+        
+        /* Matrix Background */
+        canvas { position: fixed; top: 0; left: 0; z-index: 1; }
+        .scanline {
+            width: 100%; height: 100px; z-index: 5; position: absolute;
+            background: linear-gradient(0deg, rgba(255, 0, 0, 0) 0%, rgba(255, 0, 0, 0.2) 50%, rgba(255, 0, 0, 0) 100%);
+            opacity: 0.1; animation: scan 4s linear infinite; pointer-events: none;
+        }
+        @keyframes scan { from { top: -100px; } to { top: 100%; } }
+
+        /* Login Wrapper */
+        .mafia-wrapper {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 10; display: flex; justify-content: center; align-items: center;
+        }
+
+        /* Hat & Guns Styling */
+        .hat-container { position: absolute; top: -100px; z-index: 12; display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 0 10px var(--neon)); }
+        .hat-top { width: 180px; height: 90px; background: #000; border: 2px solid var(--neon); border-bottom: none; clip-path: polygon(15% 0, 85% 0, 100% 100%, 0% 100%); }
+        .hat-brim { width: 260px; height: 25px; background: #000; border: 2px solid var(--neon); border-radius: 50%; margin-top: -12px; }
+
+        .gun { position: absolute; top: 40%; width: 140px; height: 40px; background: #000; border: 2px solid var(--neon); z-index: 9; }
+        .gun::before { content: ''; position: absolute; bottom: -30px; width: 40px; height: 50px; background: #000; border: 2px solid var(--neon); }
+        .gun::after { content: ''; position: absolute; top: -10px; width: 20px; height: 10px; background: var(--neon); box-shadow: 0 0 10px var(--neon); }
+        .gun.left { left: -130px; transform: rotate(-15deg); border-right: none; border-radius: 10px 0 0 10px; }
+        .gun.left::before { right: 10px; transform: skewX(20deg); }
+        .gun.left::after { left: 0; }
+        .gun.right { right: -130px; transform: rotate(15deg); border-left: none; border-radius: 0 10px 10px 0; }
+        .gun.right::before { left: 10px; transform: skewX(-20deg); }
+        .gun.right::after { right: 0; }
+
+        /* Login Terminal */
+        .terminal {
+            position: relative; width: 380px; padding: 40px;
+            background: rgba(0, 0, 0, 0.95); border: 2px solid var(--neon);
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.4); border-radius: 10px;
+            backdrop-filter: blur(5px); z-index: 11;
+        }
+        .glitch-header {
+            font-size: 2.5rem; text-align: center; color: #fff; text-transform: uppercase; font-weight: 900;
+            animation: glitch-text 1s infinite alternate-reverse;
+        }
+        @keyframes glitch-text {
+            0% { text-shadow: 2px 0 var(--glitch-red), -2px 0 var(--neon); }
+            50% { text-shadow: -2px 0 var(--glitch-red), 2px 0 var(--neon); transform: skew(2deg); }
+            100% { text-shadow: 3px 0 var(--glitch-red), -3px 0 var(--neon); }
+        }
+        select, input { width: 100%; background: transparent; border: none; border-bottom: 2px solid var(--neon); color: #fff; padding: 10px 5px; font-family: inherit; font-size: 1rem; outline: none; margin: 15px 0; }
+        select option { background: #000; }
+        button {
+            width: 100%; padding: 15px; background: var(--neon); color: #000; font-weight: bold; border: none; cursor: pointer; text-transform: uppercase; letter-spacing: 2px;
+            transition: 0.3s; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); margin-top: 20px;
+        }
+        button:hover { background: #fff; transform: scale(1.05); box-shadow: 0 0 20px #fff; }
+    </style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="mafia-wrapper">
+    <div class="hat-container"><div class="hat-top"></div><div class="hat-brim"></div></div>
+    <div class="gun left"></div><div class="gun right"></div>
+
+    <div class="terminal">
+        <div class="glitch-header">GLITCH MAFIA</div>
+        <p style="text-align: center; color: var(--neon); font-size: 0.7rem;">SYSTEM ENCRYPTION: ACTIVE</p>
+        <form id="mafiaForm">
+            <select id="role" onchange="toggleTeam()">
+                <option value="citizen">CITIZEN</option>
+                <option value="detective">DETECTIVE</option>
+                <option value="doctor">DOCTOR (ADMIN)</option>
+            </select>
+            
+            <div id="teamBox">
+                <select id="team">
+                    <option value="1">SECTOR 01</option>
+                    <option value="2">SECTOR 02</option>
+                    <option value="3">SECTOR 03</option>
+                    <option value="4">SECTOR 04</option>
+                    <option value="5">SECTOR 05</option>
+                </select>
+            </div>
+
+            <input type="password" id="pass" placeholder="ACCESS KEY" required>
+            <button type="submit">BYPASS FIREWALL</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Matrix Effect
+    const canvas = document.getElementById('matrix'); const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    const chars = "01MAFIA"; const fontSize = 14; 
+    const drops = Array(Math.floor(canvas.width / fontSize)).fill(1);
+    function drawMatrix() {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.05)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ff0000"; ctx.font = fontSize + "px monospace";
+        drops.forEach((y, i) => {
+            ctx.fillText(chars[Math.floor(Math.random()*chars.length)], i*fontSize, y*fontSize);
+            if(y*fontSize > canvas.height && Math.random() > 0.975) drops[i]=0; drops[i]++;
+        });
+    }
+    setInterval(drawMatrix, 35);
+
+    function toggleTeam() {
+        document.getElementById('teamBox').style.display = (document.getElementById('role').value === 'doctor') ? 'none' : 'block';
+    }
+
+    document.getElementById('mafiaForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const role = document.getElementById('role').value;
+        const team = document.getElementById('team').value;
+        const pass = document.getElementById('pass').value;
+        
+        // Passwords: [TeamId]citizen (e.g. 1citizen), [TeamId]detective, 0doctor
+        const expected = (role === 'doctor') ? "0doctor" : team + role;
+
+        if (pass === expected) {
+            // Save Session
+            localStorage.setItem('mafia_user_role', role);
+            localStorage.setItem('mafia_user_team', team);
+
+            // Record Start Time for Team (if not doctor)
+            if (role !== 'doctor') {
+                try {
+                    await fetch('/api/update', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ 
+                            teamId: team, 
+                            field: 'startTime', 
+                            data: new Date().toLocaleTimeString() 
+                        })
+                    });
+                } catch(e) { console.error("Server connection failed"); }
+            }
+
+            // Redirect
+            if (role === 'citizen') window.location.href = "citizen_dashboard.html";
+            else if (role === 'detective') window.location.href = "detective_dashboard.html";
+            else window.location.href = "doctor_dashboard.html";
+        } else {
+            alert("ACCESS DENIED");
+        }
+    });
+</script>
+</body>
+</html>

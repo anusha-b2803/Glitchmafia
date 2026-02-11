@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>DETECTIVE DASHBOARD</title>
+    <style>
+        :root {
+            --neon: #ff0000;
+            --bg: #050505;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: #ddd;
+            font-family: monospace;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            height: 60px;
+            background: #000;
+            border-bottom: 2px solid var(--neon);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 40px;
+        }
+
+        .lives {
+            border: 1px solid var(--neon);
+            padding: 10px;
+            cursor: pointer;
+            color: var(--neon);
+            font-weight: bold;
+        }
+
+        .dashboard {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+        }
+
+        .sidebar {
+            background: #111;
+            padding: 20px;
+            border-right: 1px solid #333;
+        }
+
+        .level-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #000;
+            border: 1px solid #333;
+            color: #888;
+            cursor: pointer;
+        }
+
+        .level-btn.active {
+            border-color: var(--neon);
+            color: #fff;
+        }
+
+        .level-btn.locked {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .main {
+            padding: 40px;
+        }
+
+        input {
+            background: #000;
+            border: 1px solid #555;
+            color: #fff;
+            padding: 15px;
+            width: 60%;
+            font-size: 1.2rem;
+        }
+
+        button.action {
+            padding: 15px 30px;
+            background: var(--neon);
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-box {
+            background: #000;
+            border: 2px solid var(--neon);
+            padding: 30px;
+            width: 400px;
+            text-align: center;
+        }
+
+        .hint-box {
+            margin-top: 30px;
+            border: 1px solid var(--neon);
+            padding: 20px;
+            background: #300;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="modal" id="keyModal">
+        <div class="modal-box">
+            <h2 style="color:var(--neon)">SYSTEM LOCKED</h2>
+            <input type="text" id="keyInput" placeholder="MASTER KEY">
+            <button class="action" onclick="useKey()">UNLOCK</button>
+            <button onclick="document.getElementById('keyModal').style.display='none'"
+                style="margin-top:10px; background:none; border:none; color:#888; cursor:pointer;">CANCEL</button>
+        </div>
+    </div>
+
+    <header>
+        <div style="font-size:1.5rem; font-weight:900; color:#fff;">DETECTIVE // SECTOR <span id="teamId">01</span>
+        </div>
+        <div class="lives" onclick="openKeyModal()">LIVES: <span id="livesCount">2</span></div>
+    </header>
+
+    <div class="dashboard">
+        <div class="sidebar">
+            <button class="level-btn active" id="btn-easy" onclick="loadLevel('easy')">LEVEL 1</button>
+            <button class="level-btn locked" id="btn-medium" onclick="loadLevel('medium')">LEVEL 2</button>
+            <button class="level-btn locked" id="btn-hard" onclick="loadLevel('hard')">LEVEL 3</button>
+        </div>
+        <div class="main">
+            <h2 id="lvlTitle">LOADING...</h2>
+            <div id="gameArea">
+                <p id="qText" style="font-size:1.1rem; margin-bottom:20px;">...</p>
+                <input type="text" id="ansInput" placeholder="ANSWER">
+                <button class="action" onclick="submitAnswer()">DECRYPT</button>
+            </div>
+            <div class="hint-box" id="hintArea">
+                <h3 style="color:var(--neon); margin:0;">>> HINT UNLOCKED:</h3>
+                <div id="hintMsg"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const team = localStorage.getItem('mafia_user_team') || "1";
+        document.getElementById('teamId').innerText = "0" + team;
+
+        let lives = 2;
+        let currentLevel = 'easy';
+
+
+
+        // Default Fallback
+        let puzzles = {
+            easy: { t: "CIPHER", q: "Decrypt: N B G J B (Caesar -1)", a: "MAFIA", key: `EZ-${team}0${team}` },
+            medium: { t: "RIDDLE", q: "I have keys but no locks. Enter but never leave.", a: "KEYBOARD", key: `MD-${team}X${team}` },
+            hard: { t: "PATTERN", q: "Next Hex: 1A, 2B, 3C...", a: "4D", key: `HD-${team}Z${team}` }
+        };
+
+        async function loadLevel(lvl) {
+            currentLevel = lvl;
+            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-' + lvl).classList.add('active');
+
+            // FETCH DYNAMIC PUZZLE
+            try {
+                const res = await fetch('/api/tasks');
+                const allTasks = await res.json();
+                // Task structure: tasks[team][level][lang] = code OR tasks[team][level].puzzleQ/A
+                // We stored it on the level object in server.js but /api/tasks returns a map.
+                // Let's check how /api/tasks is built in server.js:
+                // taskMap[t.teamId][t.level] = { [t.lang]: t.code, hint: t.hint, puzzleQ: t.puzzleQ, puzzleA: t.puzzleA }
+                // Wait, server.js logic for /api/tasks needs to ensure it sends puzzleQ/A correctly.
+                // The current server.js implementation of /api/tasks iterates and sets props.
+                // Let's assume we fixed server.js to send puzzleQ/A.
+
+                if (allTasks[team] && allTasks[team][lvl] && allTasks[team][lvl].puzzleQ) {
+                    const taskData = allTasks[team][lvl];
+                    puzzles[lvl].q = taskData.puzzleQ;
+                    puzzles[lvl].a = taskData.puzzleA;
+                    puzzles[lvl].t = "MISSION PROTOCOL";
+                }
+            } catch (e) { console.log("Using offline puzzles"); }
+
+            document.getElementById('lvlTitle').innerText = puzzles[lvl].t;
+            document.getElementById('qText').innerText = puzzles[lvl].q;
+            document.getElementById('ansInput').value = "";
+
+            checkStatus();
+        }
+
+        async function checkStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const db = await res.json();
+                if (db[team] && db[team][currentLevel] && db[team][currentLevel].solvedTime) {
+                    showHint();
+                } else {
+                    document.getElementById('gameArea').style.display = 'block';
+                    document.getElementById('hintArea').style.display = 'none';
+                }
+            } catch (e) { }
+        }
+
+        function submitAnswer() {
+            const input = document.getElementById('ansInput').value.toUpperCase().trim();
+            if (input === puzzles[currentLevel].a) {
+                markSolved(false);
+            } else {
+                lives--;
+                document.getElementById('livesCount').innerText = lives;
+                if (lives <= 0) {
+                    alert("LIVES DEPLETED. USE MASTER KEY.");
+                    openKeyModal();
+                } else {
+                    alert("INCORRECT");
+                }
+            }
+        }
+
+        function openKeyModal() { document.getElementById('keyModal').style.display = 'flex'; }
+
+        function useKey() {
+            const keyInput = document.getElementById('keyInput').value.trim();
+            if (keyInput === puzzles[currentLevel].key) {
+                lives--;
+                document.getElementById('livesCount').innerText = lives;
+                alert("KEY ACCEPTED");
+                document.getElementById('keyModal').style.display = 'none';
+                markSolved(true);
+            } else alert("INVALID KEY");
+        }
+
+        async function markSolved(usedKey) {
+            const solveData = { solvedTime: new Date().toLocaleTimeString(), keyUsed: usedKey };
+
+            await fetch('/api/update', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ teamId: team, field: currentLevel, data: solveData })
+            });
+
+            if (currentLevel === 'hard') window.location.href = "congrats.html";
+            else {
+                alert("LEVEL UNLOCKED");
+                showHint();
+            }
+        }
+
+        async function showHint() {
+            document.getElementById('gameArea').style.display = 'none';
+            document.getElementById('hintArea').style.display = 'block';
+
+            const res = await fetch('/api/tasks');
+            const tasks = await res.json();
+
+            let hint = "Waiting for Doctor...";
+            if (tasks[team] && tasks[team][currentLevel] && tasks[team][currentLevel].hint) {
+                hint = tasks[team][currentLevel].hint;
+            }
+            document.getElementById('hintMsg').innerText = hint;
+        }
+
+        setInterval(async () => {
+            try {
+                const res = await fetch('/api/status');
+                const db = await res.json();
+                if (db[team]) {
+                    if (db[team].easy && db[team].easy.solvedTime) document.getElementById('btn-medium').classList.remove('locked');
+                    if (db[team].medium && db[team].medium.solvedTime) document.getElementById('btn-hard').classList.remove('locked');
+                    if (db[team].hard && db[team].hard.solvedTime) window.location.href = "congrats.html";
+
+                    if (db[team][currentLevel] && db[team][currentLevel].solvedTime) showHint();
+                }
+            } catch (e) { }
+        }, 2000);
+
+        window.onload = () => loadLevel('easy');
+    </script>
+</body>
+
+</html>

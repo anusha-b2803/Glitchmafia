@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>VICTORY</title>
+    <style>
+        body { margin: 0; background: #000; color: #fff; font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+        .confetti { position: absolute; width: 10px; height: 10px; background: #f00; animation: fall linear infinite; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(720deg); } }
+        h1 { font-size: 4rem; color: #ffd700; text-shadow: 0 0 20px #ffd700; }
+        h2 { color: #0f0; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div style="z-index: 10; text-align: center; border: 4px solid #ffd700; padding: 50px; background: rgba(0,0,0,0.9);">
+        <h1>MISSION COMPLETE</h1>
+        <h2>CONGRATULATIONS <span id="teamName">SECTOR --</span></h2>
+        <p>SYSTEM HACKED SUCCESSFULLY.</p>
+    </div>
+    <script>
+        for(let i=0; i<100; i++) {
+            const div = document.createElement('div');
+            div.className = 'confetti';
+            div.style.left = Math.random()*100 + 'vw';
+            div.style.background = ['#f00', '#ffd700', '#0f0'][Math.floor(Math.random()*3)];
+            div.style.animationDuration = (Math.random()*2 + 3) + 's';
+            document.body.appendChild(div);
+        }
+        document.getElementById('teamName').innerText = "SECTOR 0" + (localStorage.getItem('mafia_user_team') || "?");
+    </script>
+</body>
+</html>

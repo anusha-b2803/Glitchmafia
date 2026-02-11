@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>CITIZEN DASHBOARD</title>
+    <style>
+        :root {
+            --neon: #ff0000;
+            --bg: #0d0d0d;
+            --panel: #161616;
+            --text: #cccccc;
+            --green: #00ff00;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Consolas', monospace;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .scanlines { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; background: url('https://media.giphy.com/media/oEI9uBYSzLpBK/giphy.gif'); opacity: 0.05; }
+
+        header {
+            height: 50px;
+            background: #000;
+            border-bottom: 2px solid var(--neon);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+        }
+
+        .workspace {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 50px);
+        }
+
+        .sidebar {
+            width: 300px;
+            background: var(--panel);
+            border-right: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            background: #111;
+            color: #666;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: var(--neon);
+            border-color: var(--neon);
+            background: #1a0505;
+        }
+
+        .tab-btn.locked {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        textarea {
+            flex: 1;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border: none;
+            padding: 15px;
+            resize: none;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .terminal {
+            height: 200px;
+            background: #000;
+            padding: 10px;
+            overflow-y: auto;
+            color: #fff;
+        }
+
+        .toolbar {
+            padding: 10px;
+            background: #222;
+            display: flex;
+            gap: 10px;
+        }
+
+        .run-btn {
+            margin-left: auto;
+            background: var(--green);
+            border: none;
+            padding: 5px 20px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div style="font-weight:bold; font-size:1.2rem; color:var(--neon)">GLITCH_IDE // SECTOR <span
+                id="teamId">--</span></div>
+        <div id="statusInfo">START: --:--:--</div>
+    </header>
+    <div class="workspace">
+        <div class="sidebar">
+            <div style="display:flex;">
+                <button class="tab-btn active" id="btn-easy" onclick="loadLevel('easy')">EASY</button>
+                <button class="tab-btn locked" id="btn-medium" onclick="loadLevel('medium')">MED</button>
+                <button class="tab-btn locked" id="btn-hard" onclick="loadLevel('hard')">HARD</button>
+            </div>
+            <div style="padding:20px;">
+                <h3>MISSION</h3>
+                <p>1. Select Language.</p>
+                <p>2. Debug the code assigned by Doctor.</p>
+                <p style="color:#888">*If code is empty, ask Doctor.*</p>
+            </div>
+        </div>
+        <div class="right-panel">
+            <div class="toolbar">
+                <select id="lang" onchange="fetchCode()">
+                    <option value="c">C</option>
+                    <option value="cpp">C++</option>
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                </select>
+                <button class="run-btn" onclick="runCode()">COMPILE & RUN</button>
+            </div>
+            <textarea id="editor" spellcheck="false"></textarea>
+            <div class="terminal" id="terminal">> Terminal Ready...</div>
+        </div>
+    </div>
+
+    <script>
+        const team = localStorage.getItem('mafia_user_team') || "1";
+        document.getElementById('teamId').innerText = "0" + team;
+        let currentLevel = 'easy';
+
+        // --- DATA ---
+        async function getDB() {
+            const res = await fetch('/api/status');
+            return await res.json();
+        }
+
+        async function getTasks() {
+            const res = await fetch('/api/tasks');
+            return await res.json();
+        }
+
+        async function updateDB(field, data) {
+            await fetch('/api/update', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ teamId: team, field, data })
+            });
+        }
+
+        // --- LOGIC ---
+        function loadLevel(lvl) {
+            currentLevel = lvl;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-' + lvl).classList.add('active');
+            fetchCode();
+        }
+
+        async function fetchCode() {
+            const lang = document.getElementById('lang').value;
+            const tasks = await getTasks();
+            let code = "// WAITING FOR DOCTOR ASSIGNMENT...";
+
+            if (tasks[team] && tasks[team][currentLevel] && tasks[team][currentLevel][lang]) {
+                code = tasks[team][currentLevel][lang];
+            }
+            document.getElementById('editor').value = code;
+        }
+
+        async function runCode() {
+            const code = document.getElementById('editor').value;
+            const lang = document.getElementById('lang').value;
+            const term = document.getElementById('terminal');
+            term.innerHTML = `<div style="color:#aaa">> Compiling & Executing...</div>`;
+
+            try {
+                const res = await fetch('/api/execute', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ teamId: team, level: currentLevel, lang: lang, code: code })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    term.innerHTML += `<div style="color:#0f0">> ALL TEST CASES PASSED!</div>`;
+                    term.innerHTML += `<div style="color:#fff">> SYSTEM UNLOCKED.</div>`;
+                    markSolved();
+                } else {
+                    term.innerHTML += `<div style="color:#f00">> EXECUTION FAILED:</div>`;
+                    if (data.error) {
+                        term.innerHTML += `<div style="color:#f55">${data.error}</div>`;
+                    } else if (data.input !== undefined) {
+                        term.innerHTML += `<div style="color:#faa">
+                        [TEST CASE FAILED]<br>
+                        Input: ${data.input}<br>
+                        Expected: ${data.expected}<br>
+                        Actual: ${data.actual}
+                    </div>`;
+                    }
+                }
+            } catch (e) {
+                term.innerHTML += `<div style="color:red">SERVER CONNECTION ERROR</div>`;
+                console.error(e);
+            }
+        }
+
+        async function markSolved() {
+            const db = await getDB();
+            // Prevent duplicate updates
+            if (db[team] && db[team][currentLevel] && db[team][currentLevel].solvedTime) return;
+
+            const solveData = { solvedTime: new Date().toLocaleTimeString(), keyUsed: false };
+            await updateDB(currentLevel, solveData);
+
+            if (currentLevel === 'hard') window.location.href = "congrats.html";
+            else alert("LEVEL CLEARED! Next level unlocking...");
+        }
+
+        setInterval(async () => {
+            const db = await getDB();
+            if (db[team]) {
+                if (db[team].startTime) document.getElementById('statusInfo').innerText = "START: " + db[team].startTime;
+                if (db[team].easy && db[team].easy.solvedTime) document.getElementById('btn-medium').classList.remove('locked');
+                if (db[team].medium && db[team].medium.solvedTime) document.getElementById('btn-hard').classList.remove('locked');
+                if (db[team].hard && db[team].hard.solvedTime) window.location.href = "congrats.html";
+            }
+        }, 2000);
+
+        window.onload = () => loadLevel('easy');
+    </script>
+</body>
+
+</html>
