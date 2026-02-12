@@ -137,7 +137,12 @@
     <header>
         <div style="font-size:1.5rem; font-weight:900; color:#fff;">DETECTIVE // SECTOR <span id="teamId">01</span>
         </div>
-        <div class="lives" onclick="openKeyModal()">LIVES: <span id="livesCount">2</span></div>
+        <div id="statusInfo" style="color:var(--neon); font-family:monospace; margin-left:20px;">START: --:--:--</div>
+        <div style="margin-left:auto; display:flex; align-items:center; gap:20px;">
+            <div class="lives" onclick="openKeyModal()">LIVES: <span id="livesCount">2</span></div>
+            <button onclick="logout()"
+                style="background:var(--neon); color:#000; border:none; padding:5px 15px; font-weight:bold; cursor:pointer; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);">LOGOUT</button>
+        </div>
     </header>
 
     <div class="dashboard">
@@ -284,14 +289,37 @@
                 const res = await fetch('/api/status');
                 const db = await res.json();
                 if (db[team]) {
+                    if (db[team].startTime) document.getElementById('statusInfo').innerText = "START: " + db[team].startTime;
                     if (db[team].easy && db[team].easy.solvedTime) document.getElementById('btn-medium').classList.remove('locked');
                     if (db[team].medium && db[team].medium.solvedTime) document.getElementById('btn-hard').classList.remove('locked');
                     if (db[team].hard && db[team].hard.solvedTime) window.location.href = "congrats.html";
 
                     if (db[team][currentLevel] && db[team][currentLevel].solvedTime) showHint();
                 }
+
+                // Periodic Puzzle Refresh
+                const tRes = await fetch('/api/tasks');
+                const allTasks = await tRes.json();
+                if (allTasks[team] && allTasks[team][currentLevel] && allTasks[team][currentLevel].puzzleQ) {
+                    const taskData = allTasks[team][currentLevel];
+                    puzzles[currentLevel].q = taskData.puzzleQ;
+                    puzzles[currentLevel].a = taskData.puzzleA;
+                    puzzles[currentLevel].t = "MISSION PROTOCOL";
+
+                    // Only update text bits if not currently typing? 
+                    // To keep it simple, just update if they changed
+                    if (document.getElementById('qText').innerText !== taskData.puzzleQ) {
+                        document.getElementById('lvlTitle').innerText = puzzles[currentLevel].t;
+                        document.getElementById('qText').innerText = puzzles[currentLevel].q;
+                    }
+                }
             } catch (e) { }
         }, 2000);
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = "index.html";
+        }
 
         window.onload = () => loadLevel('easy');
     </script>

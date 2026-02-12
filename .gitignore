@@ -1,4 +1,12 @@
 node_modules/
 .env
 .DS_Store
-db.json
+dist/
+build/
+*.log
+testing/
+tmp/
+final-debug.js
+test-db.js
+test-connection.js
+db-result.txt

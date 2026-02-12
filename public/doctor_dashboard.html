@@ -151,7 +151,10 @@
     <header>
         <div class="logo">DOCTOR // ORGANIZER</div>
         <div style="color: #888;">ADMIN MODE</div>
-        <button onclick="resetEvent()" style="width: auto; background: #333; color: #fff;">RESET EVENT</button>
+        <div style="display:flex; gap:10px;">
+            <button onclick="resetEvent()" style="width: auto; background: #333; color: #fff;">RESET EVENT</button>
+            <button onclick="logout()" style="width: auto; background: var(--gold); color: #000;">LOGOUT</button>
+        </div>
     </header>
 
     <div class="container">
@@ -337,6 +340,11 @@
                 await fetch('/api/reset', { method: 'POST' });
                 refresh();
             }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = "index.html";
         }
 
         // Keys Table

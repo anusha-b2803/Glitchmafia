@@ -23,7 +23,18 @@
             flex-direction: column;
             overflow: hidden;
         }
-        .scanlines { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; background: url('https://media.giphy.com/media/oEI9uBYSzLpBK/giphy.gif'); opacity: 0.05; }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            background: url('https://media.giphy.com/media/oEI9uBYSzLpBK/giphy.gif');
+            opacity: 0.05;
+        }
 
         header {
             height: 50px;
@@ -104,6 +115,15 @@
         }
 
         .run-btn {
+            background: #444;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 5px 20px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .submit-btn {
             margin-left: auto;
             background: var(--green);
             border: none;
@@ -119,6 +139,8 @@
         <div style="font-weight:bold; font-size:1.2rem; color:var(--neon)">GLITCH_IDE // SECTOR <span
                 id="teamId">--</span></div>
         <div id="statusInfo">START: --:--:--</div>
+        <button onclick="logout()"
+            style="background:var(--neon); color:#000; border:none; padding:5px 15px; font-weight:bold; cursor:pointer; margin-left:20px; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);">LOGOUT</button>
     </header>
     <div class="workspace">
         <div class="sidebar">
@@ -142,7 +164,8 @@
                     <option value="python">Python</option>
                     <option value="java">Java</option>
                 </select>
-                <button class="run-btn" onclick="runCode()">COMPILE & RUN</button>
+                <button class="run-btn" onclick="execute(false)">COMPILE & RUN</button>
+                <button class="submit-btn" onclick="execute(true)">SUBMIT</button>
             </div>
             <textarea id="editor" spellcheck="false"></textarea>
             <div class="terminal" id="terminal">> Terminal Ready...</div>
@@ -191,25 +214,38 @@
             document.getElementById('editor').value = code;
         }
 
-        async function runCode() {
+        async function execute(isSubmit) {
             const code = document.getElementById('editor').value;
             const lang = document.getElementById('lang').value;
             const term = document.getElementById('terminal');
-            term.innerHTML = `<div style="color:#aaa">> Compiling & Executing...</div>`;
+
+            term.innerHTML = `<div style="color:#aaa">> ${isSubmit ? 'Submitting Code...' : 'Compiling & Executing...'}</div>`;
 
             try {
                 const res = await fetch('/api/execute', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ teamId: team, level: currentLevel, lang: lang, code: code })
+                    body: JSON.stringify({
+                        teamId: team,
+                        level: currentLevel,
+                        lang: lang,
+                        code: code,
+                        mode: isSubmit ? 'submit' : 'run'
+                    })
                 });
                 const data = await res.json();
 
                 if (data.success) {
-                    term.innerHTML += `<div style="color:#0f0">> ALL TEST CASES PASSED!</div>`;
-                    term.innerHTML += `<div style="color:#fff">> SYSTEM UNLOCKED.</div>`;
-                    markSolved();
+                    if (isSubmit) {
+                        term.innerHTML += `<div style="color:#0f0">> ALL TEST CASES PASSED!</div>`;
+                        term.innerHTML += `<div style="color:#fff">> SYSTEM UNLOCKED @ SECTOR ${team}.</div>`;
+                        markSolved();
+                    } else {
+                        term.innerHTML += `<div style="color:#aaa">> TEST CASE INPUT: ${data.input}</div>`;
+                        term.innerHTML += `<div style="color:#0f0">> OUTPUT:</div>`;
+                        term.innerHTML += `<pre style="color:#fff; margin:0; font-family:inherit;">${data.output}</pre>`;
+                    }
                 } else {
-                    term.innerHTML += `<div style="color:#f00">> EXECUTION FAILED:</div>`;
+                    term.innerHTML += `<div style="color:#f00">> ${isSubmit ? 'SUBMISSION FAILED' : 'EXECUTION FAILED'}:</div>`;
                     if (data.error) {
                         term.innerHTML += `<div style="color:#f55">${data.error}</div>`;
                     } else if (data.input !== undefined) {
@@ -248,6 +284,11 @@
                 if (db[team].hard && db[team].hard.solvedTime) window.location.href = "congrats.html";
             }
         }, 2000);
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = "index.html";
+        }
 
         window.onload = () => loadLevel('easy');
     </script>
